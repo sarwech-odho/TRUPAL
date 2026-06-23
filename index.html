@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<!-- Primary Meta Tags -->
+<title>TRUPAL – Hannover Audio Guide 🎧</title>
+<meta name="title" content="TRUPAL – Hannover Audio Guide">
+<meta name="description" content="A free walking tour through Hannover with GPS-triggered audio guides. Discover Hauptbahnhof, Kröpcke, Opera House, Rathaus, Maschsee, Eilenriede & Zoo!">
+
+<!-- Open Graph / Facebook / WhatsApp -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://trupal.netlify.app/">
+<meta property="og:title" content="TRUPAL – Hannover Audio Guide 🎧">
+<meta property="og:description" content="A free walking tour through Hannover with GPS-triggered audio guides. Discover 7 amazing stops!">
+<meta property="og:image" content="https://trupal.netlify.app/og-preview.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter -->
+<meta property="twitter:card" content="summary_large_image">
+<meta property="twitter:url" content="https://trupal.netlify.app/">
+<meta property="twitter:title" content="TRUPAL – Hannover Audio Guide 🎧">
+<meta property="twitter:description" content="A free walking tour through Hannover with GPS-triggered audio guides.">
+<meta property="twitter:image" content="https://trupal.netlify.app/og-preview.svg">
+
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+body { margin:0; font-family: system-ui, sans-serif; }
+#map { height: 100vh; width: 100%; }
+#start-screen {
+position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+background: white; z-index: 2000;
+display: flex; align-items: center; justify-content: center; flex-direction: column;
+}
+#start-btn {
+padding: 1rem 2rem; font-size: 1.2rem;
+background: #007AFF; color: white; border: none; border-radius: 30px;
+}
+#info-card {
+position: fixed; bottom: 0; left: 0; right: 0;
+background: white; border-top-left-radius: 20px; border-top-right-radius: 20px;
+padding: 1rem; box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+display: none; z-index: 1000;
+}
+#info-card.active { display: block; }
+#info-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 0.3rem; }
+#info-desc { font-size: 0.9rem; margin-bottom: 0.8rem; }
+.btn {
+display: inline-block; padding: 0.5rem 1rem;
+background: #007AFF; color: white; border-radius: 20px;
+text-decoration: none; font-weight: bold; margin-right: 0.5rem;
+}
+audio { width: 100%; margin-top: 0.5rem; }
+#debug-bar {
+position: fixed; bottom: 50px; left: 10px; right: 10px;
+background: rgba(0,0,0,0.7); color: white; padding: 8px; border-radius: 8px;
+font-size: 0.8rem; z-index: 1500; display: none; /* hidden until start */
+}
+#test-audio-btn {
+position: fixed; top: 10px; right: 10px; z-index: 1500;
+background: #34C759; color: white; border: none; border-radius: 20px; padding: 8px 16px;
+display: none; /* shown after start */
+}
+</style>
+</head>
+<body>
+<div id="start-screen">
+<h1>🎧 Hannover Audio Guide</h1>
+<p>Tap below to begin your walking tour</p>
+<button id="start-btn">Start Tour</button>
+</div>
+<div id="map"></div>
+<div id="debug-bar">Ready. Waiting for GPS...</div>
+<button id="test-audio-btn" onclick="testAudio()">🔊 Test Audio</button>
+<div id="info-card">
+<div id="info-title"></div>
+<div id="info-desc"></div>
+<div>
+<a href="#" id="affiliate-link" class="btn" target="_blank">Book Nearby Experience</a>
+<a href="#" id="hotel-link" class="btn" target="_blank" style="background:#34C759;">Find Hotel</a>
+</div>
+<audio id="audio-player" controls></audio>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ==============================================
+// YOUR TOUR DATA – EDIT THIS ARRAY WITH YOUR STOPS
+// ==============================================
+const TOUR_STOPS = [
+{
+id: "hauptbahnhof",
+title: "Hannover Hauptbahnhof",
+lat: 52.3769, lng: 9.7414,
+description: "The grand station with its famous equestrian statue. Pro: central hub. Con: can be very crowded at rush hour. Grab a coffee at the bakery inside.",
+audioFile: "audio/hauptbahnhof.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "kroepcke",
+title: "Kröpcke Clock",
+lat: 52.3744, lng: 9.7386,
+description: "The iconic meeting point under the green clock tower. Pro: right in the shopping district. Con: always busy with tourists and locals alike.",
+audioFile: "audio/kroepcke.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "opernhaus",
+title: "Opernhaus Hannover",
+lat: 52.3733, lng: 9.7402,
+description: "A stunning 19th-century opera house with neo-classical architecture. Pro: world-class performances. Con: tickets can be pricey. Check for last-minute deals.",
+audioFile: "audio/opernhaus.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "rathaus",
+title: "New Town Hall (Neues Rathaus)",
+lat: 52.3675, lng: 9.7370,
+description: "A magnificent castle-like building with a unique curved dome. Pro: amazing city views from the top. Con: lots of stairs if the elevator is busy.",
+audioFile: "audio/rathaus.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "maschsee",
+title: "Maschsee Lake (North Shore)",
+lat: 52.3622, lng: 9.7408,
+description: "A beautiful artificial lake perfect for walking and cycling. Pro: stunning sunset views. Con: can get windy. Best visited in good weather.",
+audioFile: "audio/maschsee.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "eilenriede",
+title: "Eilenriede City Forest",
+lat: 52.3701, lng: 9.7562,
+description: "One of Europe's largest urban forests, right in the city center. Pro: peaceful escape from city noise. Con: easy to get lost on the many trails.",
+audioFile: "audio/eilenriede.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+},
+{
+id: "zoo",
+title: "Erlebnis-Zoo Hannover",
+lat: 52.3806, lng: 9.7668,
+description: "An award-winning zoo with immersive themed worlds. Pro: fantastic for families and kids. Con: can be crowded on weekends. Arrive early for best experience.",
+audioFile: "audio/zoo.mp3",
+affiliateLink: "#",
+hotelLink: "#"
+}
+];
+// ==============================================
+// APP LOGIC (DO NOT TOUCH BELOW)
+// ==============================================
+const map = L.map('map').setView([52.3759, 9.7320], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+let userMarker, proximityCircle, activeStopId = null;
+const audioPlayer = document.getElementById('audio-player');
+const infoCard = document.getElementById('info-card');
+const debugBar = document.getElementById('debug-bar');
+// Add markers for each stop
+TOUR_STOPS.forEach(stop => {
+const marker = L.marker([stop.lat, stop.lng]).addTo(map);
+marker.bindPopup(`<b>${stop.title}</b>`);
+});
+// Debug function
+function debug(msg) {
+debugBar.textContent = msg;
+console.log(msg);
+}
+// Check proximity manually (also called on each GPS update)
+function checkProximity(lat, lng) {
+let nearestDist = Infinity;
+let nearestStop = null;
+for (let stop of TOUR_STOPS) {
+const dist = getDistance(lat, lng, stop.lat, stop.lng);
+if (dist < nearestDist) {
+nearestDist = dist;
+nearestStop = stop;
+}
+if (dist <= 30 && activeStopId !== stop.id) {
+activateStop(stop);
+return; // activate immediately
+}
+}
+// Update debug with distance to closest stop
+if (nearestStop) {
+debug(`Distance to ${nearestStop.title}: ${Math.round(nearestDist)}m`);
+}
+}
+function activateStop(stop) {
+debug(`Activating: ${stop.title}`);
+activeStopId = stop.id;
+document.getElementById('info-title').textContent = stop.title;
+document.getElementById('info-desc').textContent = stop.description;
+document.getElementById('affiliate-link').href = stop.affiliateLink;
+document.getElementById('hotel-link').href = stop.hotelLink;
+audioPlayer.src = stop.audioFile;
+audioPlayer.load();
+audioPlayer.play().then(() => {
+debug(`Playing audio for ${stop.title}`);
+}).catch(err => {
+debug(`Play error: ${err.message}. Tap the play button.`);
+// Show the card so they can manually tap play
+infoCard.classList.add('active');
+});
+infoCard.classList.add('active');
+}
+function getDistance(lat1, lon1, lat2, lon2) {
+const R = 6371e3;
+const φ1 = lat1 * Math.PI/180, φ2 = lat2 * Math.PI/180;
+const Δφ = (lat2-lat1)*Math.PI/180, Δλ = (lon2-lon1)*Math.PI/180;
+const a = Math.sin(Δφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(Δλ/2)**2;
+return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+// Start Tour button handler
+document.getElementById('start-btn').addEventListener('click', () => {
+document.getElementById('start-screen').style.display = 'none';
+document.getElementById('debug-bar').style.display = 'block';
+document.getElementById('test-audio-btn').style.display = 'block';
+debug('Scanning GPS...');
+// Start geolocation
+if (navigator.geolocation) {
+navigator.geolocation.watchPosition(
+(position) => {
+const { latitude, longitude } = position.coords;
+if (!userMarker) {
+userMarker = L.circleMarker([latitude, longitude], {
+radius: 8, color: '#007AFF', fillColor: '#007AFF', fillOpacity: 0.9
+}).addTo(map);
+proximityCircle = L.circle([latitude, longitude], {
+radius: 30, color: '#007AFF', fillOpacity: 0.1
+}).addTo(map);
+// First position: also check immediately
+checkProximity(latitude, longitude);
+} else {
+userMarker.setLatLng([latitude, longitude]);
+proximityCircle.setLatLng([latitude, longitude]);
+}
+checkProximity(latitude, longitude);
+},
+(err) => debug('GPS error: ' + err.message),
+{ enableHighAccuracy: true }
+);
+} else {
+debug('Geolocation not supported');
+}
+// Unlock audio context on iOS/Safari
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+if (AudioContext) {
+const ctx = new AudioContext();
+ctx.resume();
+}
+// Silently play & pause to unlock
+audioPlayer.play().catch(() => {});
+audioPlayer.pause();
+});
+// Manual audio test button
+function testAudio() {
+audioPlayer.src = 'audio/hauptbahnhof.mp3';
+audioPlayer.load();
+audioPlayer.play().then(() => debug('Test audio playing')).catch(e => debug('Test audio error: ' + e.message));
+infoCard.classList.add('active');
+document.getElementById('info-title').textContent = 'Audio Test';
+document.getElementById('info-desc').textContent = 'You should hear Josh speaking.';
+}
+// Register service worker for offline
+if ('serviceWorker' in navigator) {
+window.addEventListener('load', () => {
+navigator.serviceWorker.register('sw.js');
+});
+}
+</script>
+</body>
+</html>

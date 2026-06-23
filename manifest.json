@@ -1,0 +1,9 @@
+{
+  "name": "Hannover Audio Guide",
+  "short_name": "Hannover",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007AFF",
+  "icons": []
+}

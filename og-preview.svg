@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0b1322"/>
+      <stop offset="100%" style="stop-color:#1a3b5c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="0" y="260" width="1200" height="6" fill="#fbbf24" opacity="0.8"/>
+  <text x="590" y="340" text-anchor="middle" font-family="system-ui,sans-serif" font-size="80" font-weight="bold" fill="white">🎧 TRUPAL</text>
+  <text x="590" y="400" text-anchor="middle" font-family="system-ui,sans-serif" font-size="34" fill="#cbd5e1">Hannover Audio Guide</text>
+  <text x="590" y="450" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" fill="#64748b">GPS-guided walking tour  ·  7 stops</text>
+  <rect x="0" y="560" width="1200" height="6" fill="#fbbf24" opacity="0.8"/>
+</svg>
